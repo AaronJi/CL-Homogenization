@@ -1,0 +1,4 @@
+llm:
+  # Use the base URL and model ID of an OpenAI-compatible Chat Completions API.
+  base_url: https://api.openai.com/v1
+  model: ""

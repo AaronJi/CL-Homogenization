@@ -1,0 +1,16 @@
+# OpenAI Chat Completions. Null parameters are omitted to use model defaults.
+llm:
+  base_url: "https://api.openai.com/v1"
+  model: "gpt-6.3-astra"
+
+client:
+  timeout: 120.0
+  max_retries: 2
+
+generation:
+  max_completion_tokens: 2048  # Shared by reasoning and visible output.
+  reasoning_effort: low        # Lowest supported effort for GPT-6.3 Astra.
+  temperature: null            # Omit sampling controls for this reasoning model.
+  top_p: null
+  n: 1
+  stream: false

@@ -1,0 +1,50 @@
+summarization:
+  data_format: jsonl
+  sample_format: alpaca
+  data_folder: data\inferenced\summarization
+  data_files:
+    - GlobeSumm_test_bilingual_conflict_gemma-3-27b-it.jsonl
+    - GlobeSumm_test_bilingual_conflict_gemma-4-31B-it.jsonl
+    - GlobeSumm_test_bilingual_conflict_Mistral-Small-3.2-24B-Instruct-2506.jsonl
+    - GlobeSumm_test_bilingual_conflict_Qwen3.8-27B.jsonl
+    - GlobeSumm_test_bilingual_conflict_Qwen3-32B.jsonl
+    - GlobeSumm_test_bilingual_conflict_Llama-3.3-70B-Instruct.jsonl
+    - GlobeSumm_test_bilingual_conflict_DeepSeek-V4.1-Flash-1214.jsonl
+    - GlobeSumm_test_bilingual_conflict_GPT6.3-Astra.jsonl
+  exp_configs: 
+    - joint_input,instruction_full,gemma-3-27b-it
+    - joint_input,instruction_full,gemma-4-31B-it
+    - joint_input,instruction_full,Mistral-Small-3.2-24B-Instruct-2506
+    - joint_input,instruction_full,Qwen3.8-27B
+    - joint_input,instruction_full,Qwen3-32B
+    - joint_input,instruction_full,Llama3.3-70B-instruct
+    - joint_input,instruction_full,DeepSeek-V4.1-Flash-1214
+    - joint_input,instruction_full,GPT6.3-Astra
+  eval_result_format: jsonl
+  eval_result_folder: evaluation\summarization
+  reference_data: data\processed\GlobeSumm\summarization\GlobeSumm_test_KIS_CLP_PGP_cultureConflictOnly_normalNews.jsonl
+QA:
+  data_format: jsonl
+  sample_format: alpaca
+  data_folder: data\inferenced\qa
+  data_files:
+    - GlobeSumm_qa_test_bilingual_conflict_gemma-3-27b-it.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_gemma-4-31B-it.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_Mistral-Small-3.2-24B-Instruct-2506.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_Qwen3.8-27B.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_Qwen3-32B.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_Llama-3.3-70B-Instruct.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_DeepSeek-V4.1-Flash-1214.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_GPT6.3-Astra.jsonl
+  exp_configs: 
+    - joint_input,instruction_standard,gemma-3-27b-it
+    - joint_input,instruction_standard,gemma-4-31B-it
+    - joint_input,instruction_standard,Mistral-Small-3.2-24B-Instruct-2506
+    - joint_input,instruction_standard,Qwen3.8-27B
+    - joint_input,instruction_standard,Qwen3-32B
+    - joint_input,instruction_standard,Llama3.3-70B-instruct
+    - joint_input,instruction_standard,DeepSeek-V4.1-Flash-1214
+    - joint_input,instruction_standard,GPT6.3-Astra
+  eval_result_format: jsonl
+  eval_result_folder: evaluation\qa
+  reference_data: data\processed\GlobeSumm\qa\GlobeSumm_test_bilingual_conflict_qa_enriched.jsonl
