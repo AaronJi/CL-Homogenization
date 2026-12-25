@@ -1,0 +1,13 @@
+<{tag}1>
+{article1}
+</{tag}1>
+
+<{tag}2>
+{article2}
+</{tag}2>
+
+<background>
+{context}
+</background>
+
+{question}

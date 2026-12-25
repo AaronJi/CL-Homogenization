@@ -1,0 +1,9 @@
+<{tag}1>
+{title1}
+{article1}
+</{tag}1>
+
+<{tag}2>
+{title2}
+{article2}
+</{tag}2>

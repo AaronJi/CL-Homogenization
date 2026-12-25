@@ -1,0 +1,26 @@
+schema_version: "4.0"
+prompt_version: "4.0"
+llm:
+  provider: openai_compatible
+  api_mode: chat_completions
+  base_url: "https://api.openai.com/v1"
+  # Example from v4. Set the exact model ID supplied by your provider.
+  model: "gpt-6.2"
+  api_key_env: OPENAI_API_KEY
+  structured_output: json_schema
+  timeout_seconds: 180
+  max_retries: 3
+  request_options: {}
+prompts:
+  path: qa_prompts.yaml
+pipeline:
+  input_scope: multi_source
+  article_order: original
+  settings_by_type:
+    Q1: A
+    Q2: B
+  questions_per_answer_request: 10
+  questions_per_review_request: 10
+  evidence_match: exact
+  auto_repair_semantic_failures: false
+  resume: true
