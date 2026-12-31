@@ -1,2 +1,2 @@
-# MultiLingual-MultiCulture-Homogenization
-MultiLingual-MultiCulture-Homogenization
+# Cross-Lingual Homogenization
+Cross-Lingual Homogenization
