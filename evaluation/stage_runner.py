@@ -128,6 +128,7 @@ def protocol(stage, job):
         2: ["summary_references.py", "judge.py", "prompts/references.py"],
         3: ["summary_atomic.py", "judge.py", "prompts/atomic.py"],
         4: ["summary_metrics.py"], 5: ["summary_metrics.py"], 6: ["summary_metrics.py"],
+        7: ["summary_metrics.py"],
     }
     if job.task == "qa":
         modules = {
@@ -138,9 +139,20 @@ def protocol(stage, job):
                 "../build_QA_task/qa_schemas.py", "qa_pairs.py", "../build_QA_task/export_qa.py"],
             3: ["qa_judgments.py", "judge.py", "prompts/qa_atomic.py", "summary_atomic.py"],
             4: ["qa_metrics.py"], 5: ["qa_metrics.py"], 6: ["qa_metrics.py"],
+            7: ["qa_metrics.py"],
         }
-    files = modules[stage] + ["pipeline.py", "stage_runner.py", job.scripts[stage]]
+    # Both summary judges share the original base protocol. The efficient CLI adds
+    # its own implementation and prompt hashes on top of this in execute().
+    script = "summarization_atomic.py" if stage == 3 and job.task == "summarization" else job.scripts[stage]
+    files = modules[stage] + ["pipeline.py", "stage_runner.py", script]
     versions = {name: file_hash(HERE / name) for name in files}
+    if stage <= 6 or job.task == "qa":
+        # Preserve the exact identities of unchanged stages across runner-only extensions.
+        compat = read_json(HERE / "runner_compat.json")
+        if all(versions[name] == value for name, value in compat["summary_stage_7_runners"].items()):
+            versions.update(compat["stage_7_runners"])
+        if stage <= 6 and all(versions[name] == value for name, value in compat["stage_7_runners"].items()):
+            versions.update(compat["previous_runners"])
     if stage == 3 and job.task == "summarization":
         versions["joint"] = digest([inspect.getsource(summary_metrics.joint_category),
                                     summary_metrics.CONFLICT_LABELS, summary_metrics.SAME_LABEL,
@@ -189,6 +201,25 @@ def checked_manifest(artifact, checksum=None):
         if not file.is_file() or file_hash(file) != extra["sha256"]:
             return None
     return manifest
+
+
+def reusable(job, stage, existing, deps):
+    if not existing or existing["status"] != "complete":
+        return False
+    previous = existing["dependencies"]
+    if previous == deps:
+        return True
+    if stage != 1 or job.task != "qa":
+        return False
+    # A renamed inference file can keep its original provenance in the cached rows.
+    # Require the original path to be gone and every hash and other input to match.
+    old_path = previous["inputs"]["input"]["path"]
+    old = resolve(old_path)
+    if old.exists() or old.parent != job.source.parent:
+        return False
+    inputs = deps["inputs"]
+    renamed = {**inputs, "input": {**inputs["input"], "path": old_path}}
+    return previous == {**deps, "inputs": renamed}
 
 
 def upstream(job, stage, inputs):
@@ -295,6 +326,19 @@ def reference_record(row, catalog, judge, job, inputs):
 def process(job, stage, inputs, prior, stats, judge):
     if stage == 1:
         yield from pairing(job).prepare(job, inputs["input"]["sha256"], stats)
+        return
+    if stage == 7:
+        if job.task == "qa":
+            from evaluation.qa_global import aggregate, linked_rows
+            rows = linked_rows(job.source, prior[2])
+        else:
+            from evaluation.summarization_global import aggregate
+            rows = read_rows(job.source)
+        result = aggregate(rows, job.experiment, prior[-1]["records"])
+        stats.update(result["coverage"]["sample_status_counts"])
+        stats["input_samples"] = result["coverage"]["samples"]
+        stats["with_stage_error"] = result["coverage"]["samples_with_stage_error"]
+        yield result
         return
 
     if stage == 3:
@@ -406,21 +450,25 @@ def execute(job, stage, args):
             print(f"{job.experiment['model_id']}: {count} selected pairs. {dict(stats)}", flush=True)
             if stats["invalid_pair"] or stats["missing_reference"]:
                 raise ValueError("Preflight found invalid input or missing source links")
+        if stage == 7:
+            list(process(job, stage, inputs, previous_stages, stats, None))
+            task = "QA" if job.task == "qa" else job.task
+            print(f"Stage 7: validated {stats['input_samples']} {task} samples")
         return
     if args.resume:
         existing = checked_manifest(target)
-        if existing and existing["status"] == "complete" and existing["dependencies"] == deps:
+        if reusable(job, stage, existing, deps):
             print(f"Reusing {relative(target)}", flush=True)
             return
 
     judge = Judge(job, stage, deps["protocol"]) if stage in (2, 3) else None
     try:
         records = process(job, stage, inputs, previous_stages, stats, judge)
-        count = write_rows(target, tracked(records, stats, stage))
+        count = write_rows(target, records if stage == 7 else tracked(records, stats, stage))
     finally:
         if judge is not None:
             judge.close()
-    if not count or (previous_stages and count != previous_stages[0]["records"]):
+    if not count or (previous_stages and count != (1 if stage == 7 else previous_stages[0]["records"])):
         raise ValueError("Stage lost or added samples")
     extras = []
     if stage in (1, 2, 3, 6):
@@ -443,7 +491,7 @@ def execute(job, stage, args):
         manifest["judge"] = judge.config
         manifest["template_version"] = judge.prompts.VERSION
         manifest["template_hashes"] = {name: digest(text) for name, text in judge.prompts.PROMPTS.items()}
-    if stage >= 4 and job.task == "summarization":
+    if 4 <= stage <= 6 and job.task == "summarization":
         manifest["tokenizer"] = {"id": summary_metrics.TOKENIZER_ID, "version": summary_metrics.TOKENIZER_VERSION,
                                  "policy": "Casefold then NFC; letters, numbers and attached marks. "
                                            "Punctuation separates tokens. No stemming.",
@@ -454,8 +502,24 @@ def execute(job, stage, args):
             "Q1 paired accuracy, Q2 pooled answer count accuracy and pair diagnostics. No global scores."
             if job.task == "qa" else
             "Separate side scores and sufficient counts only. No side means or global scores.")
+    if stage == 7:
+        result = next(read_rows(target))
+        if job.task == "qa":
+            manifest["aggregation"] = (
+                "Q1 paired accuracy, partial credit and graded score use released pairs. "
+                "Q1 answer accuracy pools independently released sides. Q2 pools answers and pairs "
+                "separately. Language groups use query languages. Language pairs are unordered.")
+            metrics = result["qa_q1"]
+            names = ("q1_paired_accuracy", "q1_answer_accuracy", "q1_partial_credit_score", "q1_graded_score")
+        else:
+            manifest["aggregation"] = result["aggregation_policy"]
+            metrics = result["summarization"]
+            names = (*summary_metrics.METRICS[:4], "rouge_l_f1")
+        print(" ".join(f"{k}={metrics[k]:.2%}" if metrics[k] is not None else f"{k}=null"
+                       for k in names), flush=True)
     save_json(manifest_path(target), manifest)
-    print(f"Stage {stage}: {count} samples, {manifest['status']}, {relative(target)}", flush=True)
+    unit = "global result" if stage == 7 else "samples"
+    print(f"Stage {stage}: {count} {unit}, {manifest['status']}, {relative(target)}", flush=True)
 
 
 def stage_main(stage, task=None):

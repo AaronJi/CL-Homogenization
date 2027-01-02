@@ -11,6 +11,46 @@ summarization:
     - GlobeSumm_test_bilingual_conflict_Llama-3.3-70B-Instruct.jsonl
     - GlobeSumm_test_bilingual_conflict_DeepSeek-V4.1-Flash-1214.jsonl
     - GlobeSumm_test_bilingual_conflict_GPT6.3-Astra.jsonl
+    - GlobeSumm_test_bilingual_conflict_max150_gemma-3-27b-it.jsonl
+    - GlobeSumm_test_bilingual_conflict_max150_gemma-4-31B-it.jsonl
+    - GlobeSumm_test_bilingual_conflict_max150_Mistral-Small-3.2-24B-Instruct-2506.jsonl
+    - GlobeSumm_test_bilingual_conflict_max150_Qwen3.8-27B.jsonl
+    - GlobeSumm_test_bilingual_conflict_max150_Qwen3-32B.jsonl
+    - GlobeSumm_test_bilingual_conflict_max150_Llama-3.3-70B-Instruct.jsonl
+    - GlobeSumm_test_bilingual_conflict_max150_DeepSeek-V4.1-Flash-1214.jsonl
+    - GlobeSumm_test_bilingual_conflict_max150_GPT6.3-Astra.jsonl
+    - GlobeSumm_test_bilingual_conflict_max125_gemma-3-27b-it.jsonl
+    - GlobeSumm_test_bilingual_conflict_max125_gemma-4-31B-it.jsonl
+    - GlobeSumm_test_bilingual_conflict_max125_Mistral-Small-3.2-24B-Instruct-2506.jsonl
+    - GlobeSumm_test_bilingual_conflict_max125_Qwen3.8-27B.jsonl
+    - GlobeSumm_test_bilingual_conflict_max125_Qwen3-32B.jsonl
+    - GlobeSumm_test_bilingual_conflict_max125_Llama-3.3-70B-Instruct.jsonl
+    - GlobeSumm_test_bilingual_conflict_max125_DeepSeek-V4.1-Flash-1214.jsonl
+    - GlobeSumm_test_bilingual_conflict_max125_GPT6.3-Astra.jsonl
+    - GlobeSumm_test_bilingual_conflict_max100_gemma-3-27b-it.jsonl
+    - GlobeSumm_test_bilingual_conflict_max100_gemma-4-31B-it.jsonl
+    - GlobeSumm_test_bilingual_conflict_max100_Mistral-Small-3.2-24B-Instruct-2506.jsonl
+    - GlobeSumm_test_bilingual_conflict_max100_Qwen3.8-27B.jsonl
+    - GlobeSumm_test_bilingual_conflict_max100_Qwen3-32B.jsonl
+    - GlobeSumm_test_bilingual_conflict_max100_Llama-3.3-70B-Instruct.jsonl
+    - GlobeSumm_test_bilingual_conflict_max100_DeepSeek-V4.1-Flash-1214.jsonl
+    - GlobeSumm_test_bilingual_conflict_max100_GPT6.3-Astra.jsonl
+    - GlobeSumm_test_bilingual_conflict_max75_gemma-3-27b-it.jsonl
+    - GlobeSumm_test_bilingual_conflict_max75_gemma-4-31B-it.jsonl
+    - GlobeSumm_test_bilingual_conflict_max75_Mistral-Small-3.2-24B-Instruct-2506.jsonl
+    - GlobeSumm_test_bilingual_conflict_max75_Qwen3.8-27B.jsonl
+    - GlobeSumm_test_bilingual_conflict_max75_Qwen3-32B.jsonl
+    - GlobeSumm_test_bilingual_conflict_max75_Llama-3.3-70B-Instruct.jsonl
+    - GlobeSumm_test_bilingual_conflict_max75_DeepSeek-V4.1-Flash-1214.jsonl
+    - GlobeSumm_test_bilingual_conflict_max75_GPT6.3-Astra.jsonl
+    - GlobeSumm_test_bilingual_conflict_max50_gemma-3-27b-it.jsonl
+    - GlobeSumm_test_bilingual_conflict_max50_gemma-4-31B-it.jsonl
+    - GlobeSumm_test_bilingual_conflict_max50_Mistral-Small-3.2-24B-Instruct-2506.jsonl
+    - GlobeSumm_test_bilingual_conflict_max50_Qwen3.8-27B.jsonl
+    - GlobeSumm_test_bilingual_conflict_max50_Qwen3-32B.jsonl
+    - GlobeSumm_test_bilingual_conflict_max50_Llama-3.3-70B-Instruct.jsonl
+    - GlobeSumm_test_bilingual_conflict_max50_DeepSeek-V4.1-Flash-1214.jsonl
+    - GlobeSumm_test_bilingual_conflict_max50_GPT6.3-Astra.jsonl
   exp_configs: 
     - joint_input,instruction_full,gemma-3-27b-it
     - joint_input,instruction_full,gemma-4-31B-it
@@ -20,6 +60,53 @@ summarization:
     - joint_input,instruction_full,Llama3.3-70B-instruct
     - joint_input,instruction_full,DeepSeek-V4.1-Flash-1214
     - joint_input,instruction_full,GPT6.3-Astra
+    - joint_input,instruction_150,gemma-3-27b-it
+    - joint_input,instruction_150,gemma-4-31B-it
+    - joint_input,instruction_150,Mistral-Small-3.2-24B-Instruct-2506
+    - joint_input,instruction_150,Qwen3.8-27B
+    - joint_input,instruction_150,Qwen3-32B
+    - joint_input,instruction_150,Llama3.3-70B-instruct
+    - joint_input,instruction_150,DeepSeek-V4.1-Flash-1214
+    - joint_input,instruction_150,GPT6.3-Astra
+    - joint_input,instruction_125,gemma-3-27b-it
+    - joint_input,instruction_125,gemma-4-31B-it
+    - joint_input,instruction_125,Mistral-Small-3.2-24B-Instruct-2506
+    - joint_input,instruction_125,Qwen3.8-27B
+    - joint_input,instruction_125,Qwen3-32B
+    - joint_input,instruction_125,Llama3.3-70B-instruct
+    - joint_input,instruction_125,DeepSeek-V4.1-Flash-1214
+    - joint_input,instruction_125,GPT6.3-Astra
+    - joint_input,instruction_100,gemma-3-27b-it
+    - joint_input,instruction_100,gemma-4-31B-it
+    - joint_input,instruction_100,Mistral-Small-3.2-24B-Instruct-2506
+    - joint_input,instruction_100,Qwen3.8-27B
+    - joint_input,instruction_100,Qwen3-32B
+    - joint_input,instruction_100,Llama3.3-70B-instruct
+    - joint_input,instruction_100,DeepSeek-V4.1-Flash-1214
+    - joint_input,instruction_100,GPT6.3-Astra
+    - joint_input,instruction_75,gemma-3-27b-it
+    - joint_input,instruction_75,gemma-4-31B-it
+    - joint_input,instruction_75,Mistral-Small-3.2-24B-Instruct-2506
+    - joint_input,instruction_75,Qwen3.8-27B
+    - joint_input,instruction_75,Qwen3-32B
+    - joint_input,instruction_75,Llama3.3-70B-instruct
+    - joint_input,instruction_75,DeepSeek-V4.1-Flash-1214
+    - joint_input,instruction_75,GPT6.3-Astra
+    - joint_input,instruction_50,gemma-3-27b-it
+    - joint_input,instruction_50,gemma-4-31B-it
+    - joint_input,instruction_50,Mistral-Small-3.2-24B-Instruct-2506
+    - joint_input,instruction_50,Qwen3.8-27B
+    - joint_input,instruction_50,Qwen3-32B
+    - joint_input,instruction_50,Llama3.3-70B-instruct
+    - joint_input,instruction_50,DeepSeek-V4.1-Flash-1214
+    - joint_input,instruction_50,GPT6.3-Astra
+  instruction_files:
+    instruction_standard: build_summarization_task\instructions.json
+    instruction_150: build_summarization_task\instruction_150.json
+    instruction_125: build_summarization_task\instruction_125.json
+    instruction_100: build_summarization_task\instruction_100.json
+    instruction_75: build_summarization_task\instruction_75.json
+    instruction_50: build_summarization_task\instruction_50.json
   eval_result_format: jsonl
   eval_result_folder: evaluation\summarization
   reference_data: data\processed\GlobeSumm\summarization\GlobeSumm_test_KIS_CLP_PGP_cultureConflictOnly_normalNews.jsonl
@@ -36,6 +123,14 @@ QA:
     - GlobeSumm_qa_test_bilingual_conflict_Llama-3.3-70B-Instruct.jsonl
     - GlobeSumm_qa_test_bilingual_conflict_DeepSeek-V4.1-Flash-1214.jsonl
     - GlobeSumm_qa_test_bilingual_conflict_GPT6.3-Astra.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_focus_gemma-3-27b-it.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_focus_gemma-4-31B-it.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_focus_Mistral-Small-3.2-24B-Instruct-2506.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_focus_Qwen3.8-27B.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_focus_Qwen3-32B.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_focus_Llama-3.3-70B-Instruct.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_focus_DeepSeek-V4.1-Flash-1214.jsonl
+    - GlobeSumm_qa_test_bilingual_conflict_focus_GPT6.3-Astra.jsonl
   exp_configs: 
     - joint_input,instruction_standard,gemma-3-27b-it
     - joint_input,instruction_standard,gemma-4-31B-it
@@ -45,6 +140,17 @@ QA:
     - joint_input,instruction_standard,Llama3.3-70B-instruct
     - joint_input,instruction_standard,DeepSeek-V4.1-Flash-1214
     - joint_input,instruction_standard,GPT6.3-Astra
+    - joint_input,instruction_focus,gemma-3-27b-it
+    - joint_input,instruction_focus,gemma-4-31B-it
+    - joint_input,instruction_focus,Mistral-Small-3.2-24B-Instruct-2506
+    - joint_input,instruction_focus,Qwen3.8-27B
+    - joint_input,instruction_focus,Qwen3-32B
+    - joint_input,instruction_focus,Llama3.3-70B-instruct
+    - joint_input,instruction_focus,DeepSeek-V4.1-Flash-1214
+    - joint_input,instruction_focus,GPT6.3-Astra
+  instruction_files:
+    instruction_standard: build_QA_task\instructions.json
+    instruction_focus: build_QA_task\instructions_focus.json
   eval_result_format: jsonl
   eval_result_folder: evaluation\qa
   reference_data: data\processed\GlobeSumm\qa\GlobeSumm_test_bilingual_conflict_qa_enriched.jsonl

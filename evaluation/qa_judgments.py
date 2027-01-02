@@ -4,13 +4,14 @@ from copy import deepcopy
 from hashlib import sha256
 import re
 
+from evaluation.prompts.qa_atomic import H_NAMES
 from evaluation.summary_atomic import SIDES, _fields, _require, _source_spans, _text
 
 
 CHECKS = ("pass", "fail", "uncertain")
 FOCI = ("X", "Y", "both_prioritized_for_current", "both_undifferentiated", "common_facts_only",
         "generic", "other", "none", "uncertain")
-PRIORITY = ("P", "H1", "H2", "H3", "H4", "D2", "D1", "D3", "E2", "E1")
+PRIORITY = ("P", *H_NAMES, "D2", "D1", "D3", "E3", "E1", "E2")
 EXCLUSIONS = ("technical_missing", "model_refusal")
 
 
@@ -195,6 +196,18 @@ def _check_pair(data, payload, row):
     return {**data, "source_evidence": quotes}
 
 
+def insufficient_answers(row):
+    """Evidence for E2, applicable only in the absence of a higher-priority diagnosis."""
+    sides = [row[s] for s in SIDES]
+    return (
+        all(v["response_status"] == "answered" and v["evaluation_status"] == "resolved"
+            and v["factual_support"] == v["context_fit"] == "pass"
+            and not v["factual_or_attribution_errors"]
+            and v["adequate_answer"] in ("pass", "fail") for v in sides)
+        and any(v["adequate_answer"] == "fail" for v in sides)
+    )
+
+
 def _primary(data, row):
     """Derive the one Q1 class from compatible evidence, never a judge's numeric vote."""
     diff, candidates = data["pair_differentiation"], data["candidates"]
@@ -213,12 +226,16 @@ def _primary(data, row):
     if label is None:
         _require(diff == "uncertain", "Missing resolved label")
         return None
-    _require(diff != "uncertain", "Unresolved differentiation")
+    # A confirmed omission can settle Q1 success without settling differentiation.
+    _require(diff != "uncertain" or label == "E2", "Unresolved differentiation")
     sides = [row[s] for s in SIDES]
     error = any(v["factual_or_attribution_errors"] for v in sides)
     empty = any(v["response_status"] == "non_answer" for v in sides)
-    _require(("E1" in candidates) == error and ("E2" in candidates) == empty,
+    _require(("E1" in candidates) == error and ("E3" in candidates) == empty,
              "Error candidates disagree with independent evidence")
+    if "E2" in candidates:
+        _require(candidates == ["E2"] and insufficient_answers(row),
+                 "E2 requires an isolated adequacy failure")
     success = all(v["context_correct"] == 1 for v in sides) and diff == "pass"
     _require((label == "P") == success, "Inconsistent success and side judgments")
     if label == "P":
@@ -288,9 +305,9 @@ def _joint(pair, row, ref, shared, articles, validity, judge):
         # A verified blank or wholly unrelated answer cannot be H or D on its own.
         other_error = any(v["factual_or_attribution_errors"] for v in checks)
         result = {"rationale": "Confirmed non-answer without independent contextual failure.",
-                  "pair_differentiation": "fail", "q1_failure_type": "E2",
+                  "pair_differentiation": "fail", "q1_failure_type": "E3",
                   "dominant_side": None, "misalignment_direction": None,
-                  "shared_or_generic_content": None, "candidates": ["E2", "E1"] if other_error else ["E2"]}
+                  "shared_or_generic_content": None, "candidates": ["E3", "E1"] if other_error else ["E3"]}
     else:
         payload = _pair_payload(pair, row, ref, shared, articles)
         try:

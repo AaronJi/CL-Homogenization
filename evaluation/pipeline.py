@@ -27,14 +27,14 @@ QA_SCHEMA = "globesumm-qa-v2.1"
 SCRIPTS = {
     1: "aggregate_ariticles_pairs.py",
     2: "validate_shared_references.py",
-    3: "summarization_atomic.py",
+    3: "summarization_atomic_efficient.py",
     4: "summarization_side.py",
     5: "summarization_sample.py",
     6: "summarization_export.py",
+    7: "summarization_global.py",
 }
 QA_SCRIPTS = {1: SCRIPTS[1], 2: SCRIPTS[2], 3: "qa_atomic.py", 4: "qa_side.py",
-              5: "qa_sample.py", 6: "qa_export.py"}
-STAGES = range(1, 7)
+              5: "qa_sample.py", 6: "qa_export.py", 7: "qa_global.py"}
 EXPERIMENT_FIELDS = ("input_mode", "instruction_mode", "model_id")
 PAIR_OPTIONS = ("input_template", "news_tag", "article_data", "qa_instances", "backgrounds_tag", "replicate_id")
 
@@ -180,6 +180,8 @@ def parser(description):
     p.add_argument("--settings", default="settings_eval.yaml", help="Judge settings for stages 2 and 3")
     p.add_argument("--limit", type=positive, help="Use a separate file for the first N ordered pairs")
     p.add_argument("--resume", action="store_true", help="Reuse matching, complete stage outputs")
+    p.add_argument("--stage-7-only", action="store_true",
+                   help="Recompute global metrics and comparisons from completed Stage 6 exports")
     p.add_argument("--dry-run", action="store_true", help="Check inputs and show the plan without API calls")
     p.add_argument("--write-detailed", action="store_true", help="Regenerate the full detailed script and exit")
     return p
@@ -332,13 +334,35 @@ def stage_command(item, stage):
     return cmd
 
 
+def comparison_commands(experiments):
+    """Compare only explicitly selected models with the same task and instruction."""
+    groups = {}
+    for item in experiments:
+        exp = item.experiment
+        key = item.task, item.result_folder, exp["input_mode"], exp["instruction_mode"]
+        groups.setdefault(key, []).append(item)
+    for (task, folder, mode, instruction), items in groups.items():
+        if len(items) < 2:
+            continue
+        parts = [mode, instruction]
+        if "replicate_id" in items[0].options:
+            parts.append(f"replicate-{items[0].options['replicate_id']}")
+        if items[0].limit:
+            parts.append(f"limit-{items[0].limit}")
+        stem = "__".join(re.sub(r"[^\w.-]+", "_", part) for part in parts)
+        target = folder / "stage-7" / "_comparison" / (stem + ".json")
+        yield ["python", f"evaluation/{task}_compare.py", "--inputs",
+               *(display(item.artifact(7)) for item in items), "--output", display(target)]
+
+
 def write_detailed(task, experiments):
     """Keep the static commands in stage, setting, then YAML model order."""
     template = HERE / f"run_{task}.sh"
     headers = [line.strip() for line in template.read_text(encoding="utf-8").splitlines()
                if line.strip().startswith("# stage ")]
-    if len(headers) != 6:
-        raise ValueError(f"Expected six stage headings in {template}")
+    stages = QA_SCRIPTS if task == "qa" else SCRIPTS
+    if len(headers) != len(stages):
+        raise ValueError(f"Expected {len(stages)} stage headings in {template}")
     groups = {}
     for item in experiments:
         key = display(item.settings), item.experiment["input_mode"], item.experiment["instruction_mode"]
@@ -348,7 +372,10 @@ def write_detailed(task, experiments):
         stream.write('#!/usr/bin/env bash\nset -euo pipefail\ncd -- "$(dirname -- "$0")/.."\n')
         stream.write('export PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1\n')
         stream.write('if [[ -n ${PYTHON:-} ]]; then hash -p "$PYTHON" python; fi\n')
-        for stage in STAGES:
+        stream.write('if [[ ${1:-} != --stage-7-only ]]; then\n')
+        for stage in stages:
+            if stage == 7:
+                stream.write("fi\n")
             stream.write("\n" + headers[stage - 1] + "\n")
             for (settings, mode, instruction), items in groups.items():
                 label = f"{mode} | {instruction}"
@@ -357,23 +384,42 @@ def write_detailed(task, experiments):
                 stream.write("# " + " ".join(label.splitlines()) + "\n")
                 for item in items:
                     stream.write(shlex.join(stage_command(item, stage)) + "\n")
+        for cmd in comparison_commands(experiments):
+            unit = "questions" if task == "qa" else "article pairs and conflict points"
+            stream.write(f"\n# Compare the same evaluable {unit} across models.\n")
+            stream.write(shlex.join(cmd) + "\n")
     print(f"Wrote {display(target)}", file=sys.stderr)
 
 
 def list_jobs(argv=None):
-    cli = parser("Plan the six GlobeSumm evaluation stages or generate a detailed Bash script.")
+    cli = parser("Plan GlobeSumm evaluation stages or generate a detailed Bash script.")
+    cli.add_argument("--compare", action="store_true", help="Compare completed Stage 7 results")
     with redirect_stdout(sys.stderr):
         args = cli.parse_args(argv)
     try:
         selected = jobs(args)
+        if args.compare:
+            if not args.write_detailed:
+                for cmd in comparison_commands(selected):
+                    print(shlex.join(cmd), flush=True)
+                    if not args.dry_run:
+                        if args.task == "QA":
+                            from evaluation.qa_compare import main
+                        else:
+                            from evaluation.summarization_compare import main
+                        main(cmd[2:])
+            return
         if args.write_detailed:
-            if args.model_name or args.limit or args.resume or args.dry_run:
+            if args.model_name or args.limit or args.resume or args.dry_run or args.stage_7_only:
                 cli.error("--write-detailed generates a full script and cannot be combined with run controls")
             write_detailed(args.task.lower(), selected)
             return
         for item in selected:
-            item.check()
-        if args.dry_run:
+            if args.stage_7_only:
+                check_file(item.artifact(6))
+            else:
+                item.check()
+        if args.dry_run and not args.stage_7_only:
             from evaluation.judge import settings
             settings(selected[0].settings)
     except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError) as exc:
@@ -381,10 +427,11 @@ def list_jobs(argv=None):
     for item in selected:
         exp = item.experiment
         preview = ""
-        extras = pair_options(item)
+        extras = ["--stage-7-only"] if args.stage_7_only else pair_options(item)
         if args.dry_run:
             extras.append("--dry-run")
-            preview = "\n".join(shlex.join(stage_command(item, n)) for n in range(2, 7))
+            if not args.stage_7_only:
+                preview = "\n".join(shlex.join(stage_command(item, n)) for n in item.scripts if n > 1)
         fields = (display(item.source), display(item.result_folder), item.artifact(1).name,
                   exp["input_mode"], exp["instruction_mode"], exp["model_id"], display(item.reference),
                   display(item.settings), item.options.get("review_data", "").replace("\\", "/"),

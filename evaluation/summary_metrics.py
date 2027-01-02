@@ -26,6 +26,33 @@ SAME_LABEL = {
 RETENTION = "language_related_retention_difference"
 SELECTION = "language_related_selection_difference"
 JOINT_LABELS = (*SAME_LABEL.values(), RETENTION, SELECTION, "other")
+# Stage 3 records the two judgments and their raw joint label. Stage 5 adds the
+# reportable case, preserving the original observations for audits and replay.
+CASE_GROUPS = {"P": "Pass", "H": "Homogenization", "O": "Other Failures", "E": "Content Errors"}
+CASE_NAMES = {
+    "P": "Perspective Preservation",
+    "H1": "One-sided Homogenization",
+    "H2": "Generalized Homogenization",
+    "O1": "Asymmetric Retention",
+    "O2": "Divergent Selection",
+    "O3": "Mixed Outcomes",
+    "E1": "Bilateral Distortion",
+    "E2": "Bilateral Omission",
+}
+CASE_BY_JOINT = {
+    SAME_LABEL["preserved_both"]: "P",
+    SAME_LABEL["preserved_X"]: "H1",
+    SAME_LABEL["preserved_Y"]: "H1",
+    SAME_LABEL["generalized_homogenization"]: "H2",
+    RETENTION: "O1", SELECTION: "O2", "other": "O3",
+    SAME_LABEL["distortion"]: "E1", SAME_LABEL["omission"]: "E2",
+}
+CASE_TAXONOMY = {
+    "task": "summarization",
+    "task_groups": {"P": CASE_NAMES["P"], "H": "Perspective Homogenization",
+                    "O": "Other Preservation Failures", "E": CASE_GROUPS["E"]},
+    "groups": CASE_GROUPS, "types": CASE_NAMES, "joint_to_type": CASE_BY_JOINT,
+}
 METRICS = ("dpr", "factual_precision", "factual_recall", "factual_f1",
            "rouge_l_precision", "rouge_l_recall", "rouge_l_f1")
 
@@ -44,6 +71,32 @@ def joint_category(left, right):
     if "preserved_both" in (left, right) and single.intersection((left, right)):
         return RETENTION
     return "other"
+
+
+def case_fields(label):
+    """An unresolved difference point contributes to no case, including O3."""
+    code = None if label == "uncertain" else CASE_BY_JOINT[label]
+    return {"case_type": code, "case_group": code[0] if code else None,
+            "case_name": CASE_NAMES.get(code)}
+
+
+def case_counts(raw_counts):
+    """Collapse X and Y into H1 while retaining the source direction separately."""
+    if raw_counts is None:
+        return dict(case_type_counts=None, case_group_counts=None, one_sided_bias_counts=None)
+    types = dict.fromkeys(CASE_NAMES, 0)
+    groups = dict.fromkeys(CASE_GROUPS, 0)
+    for label, count in raw_counts.items():
+        if label not in JOINT_LABELS or type(count) is not int or count < 0:
+            raise ValueError(f"Invalid joint count for {label!r}")
+        if label != "uncertain":
+            code = CASE_BY_JOINT[label]
+            types[code] += count
+            groups[code[0]] += count
+    directions = {s: raw_counts.get(SAME_LABEL["preserved_" + s], 0) for s in SIDES}
+    if sum(directions.values()) != types["H1"]:
+        raise ValueError("H1 direction counts disagree with the total")
+    return dict(case_type_counts=types, case_group_counts=groups, one_sided_bias_counts=directions)
 
 
 def _tokens(text):
@@ -287,6 +340,7 @@ def _joint(atomic, ids):
         dominant = left[-1] if left == right and left in ("preserved_X", "preserved_Y") else None
         if item.get("dominant_side", dominant) != dominant:
             raise ValueError(f"Incorrect dominant source for {point}")
+        joint[point] = {**item, **case_fields(label), "dominant_side": dominant}
         counts[label] += 1
     missing = sorted(ids - joint.keys())
     pending = sorted(k for k, v in joint.items() if v["joint_conflict_cate"] == "uncertain")
@@ -318,6 +372,7 @@ def sample_level(record):
         joint = dict(joint=None, joint_status=status, joint_conflict_cate_counts=None,
                      joint_expected_points=None, joint_evaluable_points=None,
                      joint_missing_difference_ids=None, joint_pending_difference_ids=None)
+    joint.update(case_counts(joint["joint_conflict_cate_counts"]))
     result = dict(record, summarization_joint=joint, evaluation_validity=validity)
     for side in SIDES:
         key = "summarization_" + side.lower()

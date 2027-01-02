@@ -3,11 +3,15 @@
 from collections import Counter
 import json
 
+from evaluation.prompts.qa_atomic import H_NAMES
+from evaluation.qa_judgments import insufficient_answers
+
 
 SIDES = ("X", "Y")
 SETTINGS = {"Q1": "A", "Q2": "B"}
-H_TYPES = ("H1", "H2", "H3", "H4")
-Q1_TYPES = ("P", *H_TYPES, "D1", "D2", "D3", "E1", "E2")
+H_TYPES = tuple(H_NAMES)
+E_TYPES = ("E1", "E2", "E3")
+Q1_TYPES = ("P", *H_TYPES, "D1", "D2", "D3", *E_TYPES)
 DIRECTIONS = (*SIDES, "undetermined")
 CONTRADICTION = "both_correct_inconsistent_needs_review"
 Q2_RESOLVED = {
@@ -71,6 +75,10 @@ def _check_pair(row):
             raise ValueError(f"Unjustified Q1 success for {qid}")
         if label == "H1" and row["dominant_side"] not in DIRECTIONS:
             raise ValueError(f"Invalid H1 direction for {qid}")
+        if label == "E2" and not insufficient_answers(row):
+            raise ValueError(f"Unjustified Q1 insufficient answer for {qid}")
+        if label == "E3" and not any(row[s]["response_status"] == "non_answer" for s in SIDES):
+            raise ValueError(f"Unjustified Q1 non-answer for {qid}")
         return
 
     label, flag = row["q2_pair_status"], row["q2_pair_success_flag"]
@@ -271,7 +279,7 @@ def _q1(rows):
         q1_failure_type_counts=counts, q1_paired_accuracy=_ratio(counts["P"], n),
         homogenization_failure_rate=_ratio(sum(h.values()), n),
         non_homogenization_failure_rate=_ratio(sum(counts[k] for k in ("D1", "D2", "D3")), n),
-        general_qa_failure_rate=_ratio(counts["E1"] + counts["E2"], n),
+        general_qa_failure_rate=_ratio(sum(counts[k] for k in E_TYPES), n),
         homogenization_type_distribution=_distribution(h),
         one_sided_bias_counts=bias, one_sided_bias_distribution=_distribution(bias),
         q1_evidence_and_rationale=[
